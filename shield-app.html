@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#ff2d55"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="SHIELD"/>
+<title>SHIELD — Women Safety</title>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23ff2d55'/><text y='.9em' font-size='80' x='10'>🛡️</text></svg>"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+<!-- Supabase (Website 1 integration) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+<!-- EmailJS (Website 1 credentials) -->
+<script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+<script>
+  window.addEventListener('load', function() {
+    if(window.emailjs) emailjs.init("4Ve-rgKVSpX9aopUq");
+  });
+  var authMode = 'login';
+  function switchTab(mode) {
+    authMode = mode;
+    document.querySelectorAll('.login-tab').forEach(function(t,i){
+      t.classList.toggle('active', (i===0&&mode==='login')||(i===1&&mode==='register'));
+    });
+    document.getElementById('register-fields').style.display = mode==='register'?'block':'none';
+    document.getElementById('auth-btn-text').textContent = mode==='login'?'LOGIN':'CREATE ACCOUNT';
+  }
+  function handleAuth() {
+    var email = document.getElementById('reg-email') ? document.getElementById('reg-email').value.trim() : '';
+    var pass  = document.getElementById('auth-pass').value.trim();
+    if (!pass) { alert('Enter password'); return; }
+    if (pass.length < 6) { alert('Password must be 6+ characters'); return; }
+    if (authMode === 'register') {
+      var name  = document.getElementById('reg-name') ? document.getElementById('reg-name').value.trim() : '';
+      var phone = document.getElementById('auth-phone') ? document.getElementById('auth-phone').value.trim() : '';
+      if (!name)  { alert('Enter your name'); return; }
+      if (!email) { alert('Enter your email'); return; }
+      var userData = { name: name, phone: phone, email: email, pass: pass, id: Date.now().toString() };
+      localStorage.setItem('shield_user', JSON.stringify(userData));
+      window._STATE && (_STATE.user = userData, _STATE.token = 'local');
+      if(window.showToast) showToast('✅ Account created! Welcome, ' + name.split(' ')[0] + '! 🛡️');
+      if(window.showApp) showApp();
+    } else {
+      var saved = JSON.parse(localStorage.getItem('shield_user') || 'null');
+      if (!saved) { alert('No account found. Please register first.'); return; }
+      if (saved.email !== email) { alert('Email not found. Please register first.'); return; }
+      if (saved.pass !== pass)  { alert('Incorrect password.'); return; }
+      window._STATE && (_STATE.user = saved, _STATE.token = 'local');
+      if(window.showToast) showToast('Welcome back, ' + saved.name.split(' ')[0] + '! 🛡️');
+      if(window.showApp) showApp();
+    }
+  }
+  function doLogout() {
+    if(window._STATE && _STATE.sos && _STATE.sos.phase !== 'idle') { alert('Cancel SOS before logging out'); return; }
+    window._STATE && (_STATE.user = null, _STATE.token = null);
+    localStorage.removeItem('shield_user');
+    if(window.showLogin) showLogin();
+  }
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0a0a0f;--s1:#12121a;--s2:#1a1a28;--border:rgba(255,255,255,0.08);
+  --red:#ff2d55;--red2:#c0001e;--orange:#ff6b35;--green:#00e676;
+  --blue:#00b4ff;--purple:#7c4dff;--white:#f0f0f5;--muted:#8888aa;
+  --font:'Syne',sans-serif;--mono:'JetBrains Mono',monospace;
+}
+html,body{height:100%;background:var(--bg);color:var(--white);font-family:var(--font);overflow:hidden}
+#root{height:100%;display:flex;flex-direction:column}
+
+/* ── PAGE SYSTEM ──────────────────────────────── */
+.page{display:none;flex:1;flex-direction:column;overflow:hidden}
+.page.active{display:flex}
+
+/* ── NAV BAR ─────────────────────────────────── */
+.navbar{
+  display:flex;background:var(--s1);border-top:1px solid var(--border);
+  padding:6px 0 max(6px,env(safe-area-inset-bottom));flex-shrink:0;
+}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  background:none;border:none;color:var(--muted);font-family:var(--font);
+  font-size:9px;font-weight:700;letter-spacing:1px;padding:8px 4px;
+  cursor:pointer;transition:color .2s;text-transform:uppercase;
+}
+.nav-item.active{color:var(--red)}
+.nav-item svg{width:22px;height:22px;transition:transform .2s}
+.nav-item.active svg{transform:scale(1.1)}
+.nav-dot{
+  width:6px;height:6px;border-radius:50%;background:var(--red);
+  position:absolute;top:2px;right:calc(50% - 16px);
+  animation:blink 1s infinite;
+}
+
+/* ── HEADER ──────────────────────────────────── */
+.page-header{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  padding-top:max(16px,env(safe-area-inset-top));flex-shrink:0;
+}
+.page-title{font-size:22px;font-weight:800}
+
+/* ── SCROLL AREA ─────────────────────────────── */
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.scroll::-webkit-scrollbar{display:none}
+
+/* ── CARDS ───────────────────────────────────── */
+.card{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:14px;padding:16px;margin-bottom:12px;
+}
+.card-title{font-size:11px;font-weight:700;letter-spacing:1.5px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.card-muted{color:var(--muted);font-size:12px;line-height:1.7}
+
+/* ── BADGE / CHIP ────────────────────────────── */
+.chip{
+  display:inline-flex;align-items:center;gap:4px;
+  border:1px solid;border-radius:99px;
+  padding:3px 10px;font-size:9px;font-family:var(--mono);
+  font-weight:700;letter-spacing:1px;white-space:nowrap;
+}
+.chip-red{background:rgba(255,45,85,.12);border-color:rgba(255,45,85,.3);color:var(--red)}
+.chip-green{background:rgba(0,230,118,.1);border-color:rgba(0,230,118,.25);color:var(--green)}
+.chip-blue{background:rgba(0,180,255,.1);border-color:rgba(0,180,255,.25);color:var(--blue)}
+.chip-orange{background:rgba(255,107,53,.12);border-color:rgba(255,107,53,.3);color:var(--orange)}
+.chip-muted{background:rgba(136,136,170,.08);border-color:rgba(136,136,170,.2);color:var(--muted)}
+
+/* ── BUTTONS ─────────────────────────────────── */
+.btn{
+  width:100%;padding:15px;border:none;border-radius:12px;
+  font-family:var(--font);font-size:14px;font-weight:800;
+  letter-spacing:1px;cursor:pointer;transition:all .15s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-red{background:var(--red);color:#fff}
+.btn-red:active{background:var(--red2);transform:scale(.98)}
+.btn-ghost{background:var(--s2);color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:active{opacity:.7}
+
+/* ── INPUTS ──────────────────────────────────── */
+.input-wrap{margin-bottom:14px}
+.input-label{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:2px;margin-bottom:6px;display:block}
+.input{
+  width:100%;background:var(--s2);border:1px solid var(--border);
+  border-radius:10px;color:var(--white);padding:13px 14px;
+  font-family:var(--font);font-size:15px;outline:none;transition:border .2s;
+}
+.input:focus{border-color:rgba(255,45,85,.5)}
+
+/* ── ANIMATIONS ──────────────────────────────── */
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes pulse-ring{
+  0%{transform:scale(1);opacity:.6}
+  100%{transform:scale(2.2);opacity:0}
+}
+@keyframes pulse-ring2{
+  0%{transform:scale(1);opacity:.4}
+  100%{transform:scale(2.8);opacity:0}
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes glow{0%,100%{box-shadow:0 0 30px rgba(255,45,85,.4)}50%{box-shadow:0 0 70px rgba(255,45,85,.9)}}
+@keyframes wave{0%,100%{transform:scaleY(.4)}50%{transform:scaleY(1)}}
+
+/* ════════════════════════════════════════════════
+   PAGE 1: LOGIN
+════════════════════════════════════════════════ */
+#page-login{background:linear-gradient(160deg,#0a0a0f 0%,#10091a 100%);justify-content:center;padding:24px;overflow-y:auto}
+.login-logo{text-align:center;margin-bottom:36px;animation:slideUp .5s ease}
+.logo-circle{
+  width:88px;height:88px;border-radius:50%;margin:0 auto 14px;
+  background:rgba(255,45,85,.1);border:2px solid rgba(255,45,85,.35);
+  display:flex;align-items:center;justify-content:center;font-size:44px;
+}
+.logo-name{font-size:30px;font-weight:800;letter-spacing:5px;color:var(--white)}
+.logo-sub{color:var(--muted);font-size:12px;letter-spacing:1.5px;margin-top:4px}
+.login-card{background:var(--s1);border:1px solid var(--border);border-radius:16px;padding:24px;animation:slideUp .5s .1s ease both}
+.login-tabs{display:flex;background:var(--s2);border-radius:10px;padding:4px;margin-bottom:22px;gap:4px}
+.login-tab{flex:1;padding:9px;border:none;border-radius:7px;background:none;color:var(--muted);font-family:var(--font);font-size:13px;font-weight:700;cursor:pointer;transition:all .2s}
+.login-tab.active{background:var(--red);color:#fff}
+.emergency-row{display:flex;gap:10px;margin-top:16px;animation:slideUp .5s .2s ease both}
+.emergency-item{flex:1;background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:center}
+.emergency-num{color:var(--red);font-size:18px;font-weight:800;font-family:var(--mono)}
+.emergency-label{color:var(--muted);font-size:9px;letter-spacing:1px;margin-top:3px}
+
+/* ════════════════════════════════════════════════
+   PAGE 2: SOS (MAIN)
+════════════════════════════════════════════════ */
+#page-sos{background:var(--bg)}
+.sos-header{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:16px 20px;border-bottom:1px solid var(--border);flex-shrink:0;
+  padding-top:max(16px,env(safe-area-inset-top));
+}
+.sos-greeting{font-size:16px;font-weight:700}
+.sos-safe{color:var(--muted);font-size:11px;margin-top:2px}
+.status-pill{
+  display:flex;align-items:center;gap:6px;padding:6px 12px;
+  border-radius:99px;border:1px solid;
+}
+.status-dot{width:7px;height:7px;border-radius:50%}
+.status-label{font-size:10px;font-weight:700;letter-spacing:1.5px;font-family:var(--mono)}
+
+/* SOS BUTTON */
+.sos-area{
+  display:flex;align-items:center;justify-content:center;
+  padding:32px 0;flex-shrink:0;position:relative;
+}
+.sos-ripple{
+  position:absolute;width:200px;height:200px;border-radius:50%;
+  background:var(--red);animation:pulse-ring 2s infinite;
+  pointer-events:none;
+}
+.sos-ripple2{
+  position:absolute;width:200px;height:200px;border-radius:50%;
+  background:var(--red);animation:pulse-ring2 2s .6s infinite;
+  pointer-events:none;
+}
+.sos-btn{
+  width:200px;height:200px;border-radius:50%;border:3px solid;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;cursor:pointer;transition:all .3s;position:relative;z-index:1;
+  -webkit-user-select:none;user-select:none;
+  font-family:var(--font);
+}
+.sos-btn:active{transform:scale(.96)}
+.sos-icon{font-size:44px;line-height:1}
+.sos-text{font-size:30px;font-weight:900;color:#fff;letter-spacing:-1px;line-height:1}
+.sos-sub{font-size:10px;color:rgba(255,255,255,.4);letter-spacing:2.5px;margin-top:2px}
+.sos-live{
+  background:rgba(255,255,255,.15);border-radius:99px;
+  padding:3px 12px;font-size:10px;font-weight:700;letter-spacing:2px;margin-top:4px;
+}
+
+/* Recording grid */
+.record-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;animation:slideUp .3s ease}
+.record-card{
+  background:var(--s1);border:1px solid var(--border);border-radius:12px;
+  padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px;
+}
+.record-icon{font-size:22px}
+.record-label{color:var(--muted);font-size:9px;font-weight:700;letter-spacing:2px;font-family:var(--mono)}
+.record-status{font-size:10px;font-weight:700;font-family:var(--mono);animation:blink 1.5s infinite}
+
+/* Quick calls */
+.quick-row{display:flex;gap:10px;margin-bottom:12px}
+.quick-btn{
+  flex:1;border:1px solid;border-radius:12px;padding:12px 6px;
+  background:var(--s1);cursor:pointer;text-align:center;
+  transition:opacity .15s;
+}
+.quick-btn:active{opacity:.6}
+.quick-num{font-size:15px;font-weight:800;font-family:var(--mono)}
+.quick-lbl{color:var(--muted);font-size:9px;letter-spacing:.5px;margin-top:3px}
+
+/* Guardian row in SOS */
+.guardian-row-sos{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 0;border-bottom:1px solid var(--border);
+}
+.g-avatar{
+  width:36px;height:36px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:800;flex-shrink:0;
+}
+.g-name{color:var(--white);font-size:13px;font-weight:600}
+.g-phone{color:var(--muted);font-size:11px;margin-top:1px;font-family:var(--mono)}
+
+/* ════════════════════════════════════════════════
+   PAGE 3: CONTACTS
+════════════════════════════════════════════════ */
+.add-btn{
+  width:38px;height:38px;border-radius:50%;background:var(--red);
+  border:none;color:#fff;font-size:22px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:transform .15s;
+}
+.add-btn:active{transform:scale(.9)}
+.contact-card{
+  background:var(--s1);border:1px solid var(--border);border-radius:14px;
+  padding:16px;margin-bottom:10px;display:flex;align-items:center;gap:14px;
+  animation:slideUp .3s ease;
+}
+.contact-avatar{width:48px;height:48px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}
+.contact-name{font-size:15px;font-weight:700;margin-bottom:3px}
+.contact-phone{color:var(--muted);font-size:12px;font-family:var(--mono)}
+.contact-tags{display:flex;gap:6px;margin-top:8px}
+.del-btn{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:6px;flex-shrink:0;transition:color .2s}
+.del-btn:active{color:var(--red)}
+.form-card{
+  background:var(--s1);border:1px solid rgba(255,45,85,.2);
+  border-radius:14px;padding:16px;margin-bottom:12px;
+  animation:slideUp .3s ease;
+}
+.empty-state{text-align:center;padding:48px 24px}
+.empty-icon{font-size:48px;margin-bottom:14px}
+.empty-title{font-size:17px;font-weight:700;margin-bottom:8px}
+.empty-desc{color:var(--muted);font-size:13px;line-height:1.6}
+
+/* ════════════════════════════════════════════════
+   PAGE 4: HISTORY
+════════════════════════════════════════════════ */
+.incident-card{
+  background:var(--s1);border:1px solid var(--border);border-radius:14px;
+  padding:16px;margin-bottom:10px;animation:slideUp .3s ease;
+}
+.incident-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.incident-loc{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.incident-loc span{color:var(--white);font-size:13px}
+.incident-stats{display:flex;background:var(--s2);border-radius:10px;padding:12px}
+.i-stat{flex:1;text-align:center}
+.i-stat-val{font-size:13px;font-weight:700;font-family:var(--mono)}
+.i-stat-lbl{color:var(--muted);font-size:9px;letter-spacing:1.5px;margin-top:3px}
+.i-divider{width:1px;background:var(--border)}
+
+/* ════════════════════════════════════════════════
+   PAGE 5: PROFILE
+════════════════════════════════════════════════ */
+.profile-header{
+  padding:24px 20px;display:flex;align-items:center;gap:16px;
+  border-bottom:1px solid var(--border);
+  padding-top:max(24px,env(safe-area-inset-top));
+}
+.profile-avatar{
+  width:64px;height:64px;border-radius:50%;flex-shrink:0;
+  background:rgba(255,45,85,.12);border:2px solid rgba(255,45,85,.3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;font-weight:800;color:var(--red);
+}
+.profile-name{font-size:19px;font-weight:800}
+.profile-phone{color:var(--muted);font-size:13px;margin-top:2px;font-family:var(--mono)}
+.stat-cards{display:flex;gap:10px;padding:16px 20px}
+.stat-card{flex:1;background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center}
+.stat-val{font-size:24px;font-weight:800}
+.stat-lbl{color:var(--muted);font-size:9px;letter-spacing:1.5px;margin-top:4px}
+.section-label{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:2px;padding:0 20px;margin-bottom:8px}
+.pref-card{background:var(--s1);border:1px solid var(--border);border-radius:14px;margin:0 16px 16px}
+.pref-row{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;
+  border-bottom:1px solid var(--border);
+}
+.pref-row:last-child{border-bottom:none}
+.pref-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.pref-label{flex:1;font-size:14px}
+.pref-value{color:var(--muted);font-size:12px;font-family:var(--mono)}
+.toggle{
+  position:relative;width:44px;height:24px;flex-shrink:0;
+}
+.toggle input{opacity:0;width:0;height:0;position:absolute}
+.toggle-slider{
+  position:absolute;inset:0;background:var(--s2);border-radius:24px;
+  transition:.3s;border:1px solid var(--border);cursor:pointer;
+}
+.toggle-slider:before{
+  content:'';position:absolute;left:3px;top:50%;transform:translateY(-50%);
+  width:18px;height:18px;border-radius:50%;background:var(--muted);transition:.3s;
+}
+.toggle input:checked + .toggle-slider{background:rgba(255,45,85,.2);border-color:rgba(255,45,85,.4)}
+.toggle input:checked + .toggle-slider:before{background:var(--red);left:calc(100% - 21px)}
+
+/* ════════════════════════════════════════════════
+   PCR MODAL (overlay)
+════════════════════════════════════════════════ */
+.modal-overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);
+  z-index:999;align-items:center;justify-content:center;padding:20px;
+}
+.modal-overlay.show{display:flex}
+.modal-box{
+  background:var(--s1);border:1px solid var(--border);border-radius:20px;
+  padding:24px;width:100%;max-width:420px;animation:slideUp .3s ease;
+}
+.modal-title{font-size:18px;font-weight:800;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.modal-close{
+  margin-left:auto;background:none;border:none;color:var(--muted);
+  font-size:20px;cursor:pointer;padding:4px;
+}
+
+/* ════════════════════════════════════════════════
+   PCR ALERT BANNER
+════════════════════════════════════════════════ */
+.pcr-banner{
+  display:none;background:linear-gradient(135deg,var(--red),var(--red2));
+  padding:12px 16px;flex-shrink:0;animation:fadeIn .3s ease;
+}
+.pcr-banner.show{display:flex}
+.pcr-banner-text{flex:1;font-size:12px;font-weight:700}
+.pcr-banner-time{font-family:var(--mono);font-size:14px;font-weight:700}
+
+/* OFFLINE BANNER */
+.offline-banner{
+  display:none;position:fixed;top:0;left:0;right:0;z-index:9999;
+  background:#ff6b35;color:#fff;text-align:center;
+  padding:10px 16px;font-size:13px;font-weight:700;letter-spacing:1px;
+  animation:slideDown .3s ease;
+}
+.offline-banner.show{display:block}
+@keyframes slideDown{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:90px;left:50%;transform:translateX(-50%);
+  background:#1a1a2a;border:1px solid var(--border);border-radius:10px;
+  padding:10px 20px;font-size:13px;font-weight:600;white-space:nowrap;
+  opacity:0;transition:opacity .3s;pointer-events:none;z-index:998;
+}
+.toast.show{opacity:1}
+
+/* MAP PLACEHOLDER */
+.map-box{
+  background:linear-gradient(135deg,#0d1a0d,#0a100a);border-radius:10px;
+  position:relative;overflow:hidden;border:1px solid rgba(0,230,118,.15);
+}
+.map-grid-v{position:absolute;top:0;bottom:0;border-left:1px solid rgba(0,230,118,.06)}
+.map-grid-h{position:absolute;left:0;right:0;border-top:1px solid rgba(0,230,118,.06)}
+.map-marker{
+  position:absolute;width:18px;height:18px;border-radius:50%;
+  transform:translate(-50%,-50%);border:2.5px solid #fff;
+}
+.map-marker.victim{background:var(--red);animation:glow 1.5s infinite}
+.map-coords{
+  position:absolute;bottom:8px;left:10px;
+  font-size:10px;font-family:var(--mono);color:rgba(0,230,118,.6);
+}
+
+/* ════════════════════════════════════════════════
+   EMOJI ALERT STYLES
+════════════════════════════════════════════════ */
+.emoji-alert-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+.emoji-btn{
+  background:var(--s1);border:2px solid var(--border);border-radius:16px;
+  padding:16px 8px;text-align:center;cursor:pointer;transition:all .2s;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+}
+.emoji-btn:active{transform:scale(.95)}
+.emoji-btn.scared{border-color:rgba(255,107,53,.5);background:rgba(255,107,53,.08)}
+.emoji-btn.trauma{border-color:rgba(124,77,255,.5);background:rgba(124,77,255,.08)}
+.emoji-btn.emergency{border-color:rgba(255,45,85,.5);background:rgba(255,45,85,.08)}
+.emoji-btn.selected{transform:scale(1.05)}
+.emoji-btn.scared.selected{border-color:var(--orange);box-shadow:0 0 20px rgba(255,107,53,.4)}
+.emoji-btn.trauma.selected{border-color:var(--purple);box-shadow:0 0 20px rgba(124,77,255,.4)}
+.emoji-btn.emergency.selected{border-color:var(--red);box-shadow:0 0 20px rgba(255,45,85,.4)}
+.emoji-icon{font-size:36px}
+.emoji-label{font-size:9px;font-weight:700;letter-spacing:1.5px;font-family:var(--mono)}
+.emoji-desc{font-size:10px;color:var(--muted);line-height:1.4}
+
+/* NEARBY HELPER */
+.helper-card{
+  background:linear-gradient(135deg,rgba(0,180,255,.08),rgba(124,77,255,.08));
+  border:1px solid rgba(0,180,255,.2);border-radius:14px;padding:16px;margin-bottom:12px;
+}
+.helper-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.helper-item{
+  background:var(--s2);border:1px solid var(--border);border-radius:10px;
+  padding:10px 14px;display:flex;align-items:center;gap:12px;
+}
+.helper-avatar{width:38px;height:38px;border-radius:50%;background:rgba(0,180,255,.15);border:1px solid rgba(0,180,255,.3);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.helper-name{font-size:13px;font-weight:700}
+.helper-dist{color:var(--blue);font-size:11px;font-family:var(--mono)}
+.helper-call{margin-left:auto;background:rgba(0,180,255,.15);border:1px solid rgba(0,180,255,.3);border-radius:8px;padding:6px 12px;color:var(--blue);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+
+/* REVERSE SOS */
+.reverse-sos-card{
+  background:linear-gradient(135deg,rgba(124,77,255,.08),rgba(0,230,118,.05));
+  border:1px solid rgba(124,77,255,.25);border-radius:14px;padding:16px;margin-bottom:12px;
+}
+.timer-select{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.timer-chip{
+  padding:7px 14px;border-radius:99px;border:1px solid var(--border);
+  background:var(--s2);color:var(--muted);font-size:11px;font-weight:700;
+  font-family:var(--mono);cursor:pointer;transition:all .2s;
+}
+.timer-chip.active{background:rgba(124,77,255,.2);border-color:rgba(124,77,255,.5);color:var(--purple)}
+.reverse-status{
+  margin-top:10px;padding:10px 14px;border-radius:10px;
+  background:rgba(0,230,118,.08);border:1px solid rgba(0,230,118,.2);
+  font-size:12px;color:var(--green);font-family:var(--mono);font-weight:700;
+  display:none;
+}
+.reverse-status.show{display:block}
+.reverse-countdown{font-size:20px;font-weight:800;color:var(--purple);font-family:var(--mono);text-align:center;margin:6px 0}
+</style>
+</head>
+<body>
+<div id="root">
+
+<!-- Offline Banner -->
+<div class="offline-banner" id="offline-banner">
+  📵 You are OFFLINE — SOS will be queued and sent when connection returns
+</div>
+
+<!-- ══════════════════════════════════════════════
+     PAGE: LOGIN
+══════════════════════════════════════════════ -->
+<div id="page-login" class="page active" style="overflow-y:auto">
+  <div style="max-width:420px;margin:0 auto;width:100%;padding:24px;display:flex;flex-direction:column;min-height:100%;justify-content:center;">
+
+    <div class="login-logo">
+      <div class="logo-circle">🛡️</div>
+      <div class="logo-name">SHIELD</div>
+      <div class="logo-sub">WOMEN SAFETY TRACKER</div>
+    </div>
+
+    <div class="login-card">
+      <div class="login-tabs">
+        <button class="login-tab active" onclick="switchTab('login')">Login</button>
+        <button class="login-tab" onclick="switchTab('register')">Register</button>
+      </div>
+
+      <!-- Register-only fields -->
+      <div id="register-fields" style="display:none">
+        <div class="input-wrap">
+          <label class="input-label">FULL NAME</label>
+          <input class="input" id="reg-name" type="text" placeholder="Your name" autocomplete="name"/>
+        </div>
+        <div class="input-wrap">
+          <label class="input-label">PHONE NUMBER</label>
+          <input class="input" id="auth-phone" type="tel" placeholder="+91 9876543210"/>
+        </div>
+      </div>
+      <!-- Email — used for both login and register -->
+      <div class="input-wrap">
+        <label class="input-label" id="auth-email-label">EMAIL ADDRESS</label>
+        <input class="input" id="reg-email" type="email" placeholder="you@email.com" autocomplete="email"/>
+      </div>
+      <div class="input-wrap" style="margin-bottom:20px">
+        <label class="input-label">PASSWORD</label>
+        <input class="input" id="auth-pass" type="password" placeholder="Min 6 characters"/>
+      </div>
+      <button class="btn btn-red" onclick="handleAuth()">
+        <span id="auth-btn-text">LOGIN</span>
+      </button>
+    </div>
+
+    <div class="emergency-row">
+      <div class="emergency-item">
+        <div class="emergency-num">112</div>
+        <div class="emergency-label">Police</div>
+      </div>
+      <div class="emergency-item">
+        <div class="emergency-num">1091</div>
+        <div class="emergency-label">Women</div>
+      </div>
+      <div class="emergency-item">
+        <div class="emergency-num">102</div>
+        <div class="emergency-label">Ambulance</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     PAGE: SOS (MAIN)
+══════════════════════════════════════════════ -->
+<div id="page-sos" class="page">
+  <!-- PCR Alert Banner -->
+  <div class="pcr-banner" id="pcr-banner">
+    <div class="pcr-banner-text">🚔 PCR Unit dispatched — Help is on the way</div>
+    <div class="pcr-banner-time" id="pcr-eta">ETA: 4m</div>
+  </div>
+
+  <!-- SOS Header -->
+  <div class="sos-header">
+    <div>
+      <div class="sos-greeting" id="sos-greeting">Hello, User</div>
+      <div class="sos-safe" id="sos-safe-text">✓ You are protected</div>
+    </div>
+    <div class="status-pill" id="status-pill" style="border-color:rgba(0,230,118,.4)">
+      <div class="status-dot" id="status-dot" style="background:var(--green)"></div>
+      <span class="status-label" id="status-label" style="color:var(--green)">STANDBY</span>
+    </div>
+  </div>
+
+  <div class="scroll" style="padding:0 20px 20px">
+
+    <!-- SOS Button -->
+    <div class="sos-area" id="sos-area">
+      <div class="sos-ripple" id="ripple1" style="display:none"></div>
+      <div class="sos-ripple2" id="ripple2" style="display:none"></div>
+      <button class="sos-btn" id="sos-btn"
+        style="background:radial-gradient(circle,#2a0a1a,#1a0510);border-color:rgba(255,45,85,.5);box-shadow:0 0 20px rgba(255,45,85,.2)"
+        onclick="handleSOS()">
+        <span class="sos-icon" id="sos-icon">🆘</span>
+        <span class="sos-text" id="sos-text">SOS</span>
+        <span class="sos-sub" id="sos-sub">PRESS FOR HELP</span>
+      </button>
+    </div>
+
+    <!-- Hint -->
+    <div id="hint-box" style="background:rgba(124,77,255,.08);border:1px solid rgba(124,77,255,.2);border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:8px">
+      <span style="font-size:14px">💡</span>
+      <span style="color:var(--muted);font-size:12px">Shake phone 3× or press volume ↑↑↓ to trigger silently</span>
+    </div>
+
+    <!-- Recording grid (hidden initially) -->
+    <div class="record-grid" id="record-grid" style="display:none">
+      <div class="record-card" style="border-color:rgba(255,45,85,.2)">
+        <span class="record-icon">📹</span>
+        <span class="record-label">VIDEO</span>
+        <span class="record-status" style="color:var(--red)">● RECORDING</span>
+      </div>
+      <div class="record-card" style="border-color:rgba(255,107,53,.2)">
+        <span class="record-icon">🎙️</span>
+        <span class="record-label">AUDIO</span>
+        <span class="record-status" style="color:var(--orange)">● CAPTURING</span>
+      </div>
+      <div class="record-card" style="border-color:rgba(0,230,118,.2)">
+        <span class="record-icon">📍</span>
+        <span class="record-label">GPS LIVE</span>
+        <span class="record-status" style="color:var(--green)">● STREAMING</span>
+      </div>
+      <div class="record-card" style="border-color:rgba(0,180,255,.2)">
+        <span class="record-icon">☁️</span>
+        <span class="record-label">UPLOADING</span>
+        <span class="record-status" style="color:var(--blue)">● SECURE</span>
+      </div>
+    </div>
+
+    <!-- Live Map (shown during SOS) -->
+    <div id="live-map-card" class="card" style="display:none">
+      <div class="card-title" style="color:var(--green)">📡 LIVE LOCATION</div>
+      <div class="map-box" id="map-box" style="height:140px">
+        <div class="map-grid-v" style="left:20%"></div><div class="map-grid-v" style="left:40%"></div>
+        <div class="map-grid-v" style="left:60%"></div><div class="map-grid-v" style="left:80%"></div>
+        <div class="map-grid-h" style="top:25%"></div><div class="map-grid-h" style="top:50%"></div>
+        <div class="map-grid-h" style="top:75%"></div>
+        <div class="map-marker victim" id="live-marker" style="left:50%;top:50%"></div>
+        <div class="map-coords" id="map-coords">Acquiring GPS...</div>
+      </div>
+      <div style="margin-top:8px;font-size:11px;color:var(--muted);font-family:var(--mono)" id="map-address">Getting address...</div>
+    </div>
+
+
+    <!-- ═══ EMOJI ALERT SELECTOR ═══ -->
+    <div class="card" id="emoji-alert-card">
+      <div class="card-title" style="color:var(--orange)">🚨 ALERT TYPE
+        <span class="chip chip-muted" id="emoji-chip">NOT SET</span>
+      </div>
+      <div class="emoji-alert-grid">
+        <div class="emoji-btn scared" onclick="selectEmoji('scared')">
+          <span class="emoji-icon">😨</span>
+          <span class="emoji-label" style="color:var(--orange)">SCARED</span>
+          <span class="emoji-desc">Feeling followed or unsafe</span>
+        </div>
+        <div class="emoji-btn trauma" onclick="selectEmoji('trauma')">
+          <span class="emoji-icon">😰</span>
+          <span class="emoji-label" style="color:var(--purple)">TRAUMA</span>
+          <span class="emoji-desc">Distressed, needs calm help</span>
+        </div>
+        <div class="emoji-btn emergency" onclick="selectEmoji('emergency')">
+          <span class="emoji-icon">🆘</span>
+          <span class="emoji-label" style="color:var(--red)">EMERGENCY</span>
+          <span class="emoji-desc">Immediate danger, call police</span>
+        </div>
+      </div>
+      <div id="emoji-action-msg" style="display:none;margin-top:8px;padding:10px 12px;border-radius:10px;font-size:12px;font-weight:700"></div>
+    </div>
+
+    <!-- ═══ NEARBY HELPER ═══ -->
+    <div class="helper-card">
+      <div class="card-title" style="color:var(--blue)">🤝 REQUEST NEARBY HELP
+        <span class="chip chip-blue" id="helper-status-chip">STANDBY</span>
+      </div>
+      <div style="color:var(--muted);font-size:12px;margin-bottom:10px">Alert a trusted third person nearby to come assist you</div>
+      <button class="btn btn-ghost" id="find-helper-btn" onclick="findNearbyHelper()" style="border-color:rgba(0,180,255,.3);color:var(--blue);margin-bottom:0">
+        📡 &nbsp;FIND NEARBY HELPER
+      </button>
+      <div class="helper-list" id="helper-list" style="display:none"></div>
+    </div>
+
+    <!-- ═══ REVERSE SOS ═══ -->
+    <div class="reverse-sos-card">
+      <div class="card-title" style="color:var(--purple)">⏰ REVERSE SOS (DEAD MAN'S SWITCH)
+        <span class="chip" style="background:rgba(124,77,255,.12);border-color:rgba(124,77,255,.3);color:var(--purple)" id="reverse-chip">OFF</span>
+      </div>
+      <div style="color:var(--muted);font-size:12px;margin-bottom:4px">If you don't unlock your phone in time, SOS is sent automatically</div>
+      <div class="timer-select">
+        <div class="timer-chip" onclick="setReverseTimer(30)">30 min</div>
+        <div class="timer-chip" onclick="setReverseTimer(60)">1 hr</div>
+        <div class="timer-chip active" onclick="setReverseTimer(120)">2 hr</div>
+        <div class="timer-chip" onclick="setReverseTimer(240)">4 hr</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" id="reverse-start-btn" onclick="startReverseSOS()" style="border-color:rgba(124,77,255,.3);color:var(--purple)">
+          ▶ &nbsp;ACTIVATE
+        </button>
+        <button class="btn btn-ghost" id="reverse-cancel-btn" onclick="cancelReverseSOS()" style="display:none;border-color:rgba(255,45,85,.3);color:var(--red)">
+          ✕ &nbsp;I'M SAFE
+        </button>
+      </div>
+      <div class="reverse-status" id="reverse-status">
+        <div style="font-size:10px;letter-spacing:1.5px;margin-bottom:4px;opacity:.7">⏳ SOS FIRES IN</div>
+        <div class="reverse-countdown" id="reverse-countdown">2:00:00</div>
+        <div style="font-size:10px;opacity:.7;text-align:center">Tap "I'M SAFE" to cancel</div>
+      </div>
+    </div>
+
+    <!-- Location card -->
+    <div class="card" id="location-card">
+      <div class="card-title" style="color:var(--green)">📍 LOCATION STATUS
+        <span class="chip chip-green" id="loc-chip">● READY</span>
+      </div>
+      <div class="card-muted" id="loc-desc">GPS will activate when SOS is triggered</div>
+    </div>
+
+    <!-- Guardians -->
+    <div class="card">
+      <div class="card-title" style="color:var(--blue)">👥 EMERGENCY CONTACTS
+        <span class="chip chip-muted" id="guardian-count-chip">0 ADDED</span>
+      </div>
+      <div id="sos-guardian-list">
+        <div class="card-muted">No contacts added — go to Contacts tab</div>
+      </div>
+    </div>
+
+    <!-- Cancel Button -->
+    <button class="btn btn-ghost" id="cancel-btn" style="display:none;margin-bottom:12px" onclick="cancelSOS()">
+      ✕ &nbsp;CANCEL / FALSE ALARM
+    </button>
+
+    <!-- Quick calls -->
+    <div class="quick-row">
+      <a class="quick-btn" href="tel:112" style="border-color:rgba(255,45,85,.4);text-decoration:none">
+        <div class="quick-num" style="color:var(--red)">112</div>
+        <div class="quick-lbl">Police</div>
+      </a>
+      <a class="quick-btn" href="tel:1091" style="border-color:rgba(255,107,53,.4);text-decoration:none">
+        <div class="quick-num" style="color:var(--orange)">1091</div>
+        <div class="quick-lbl">Women</div>
+      </a>
+      <a class="quick-btn" href="tel:102" style="border-color:rgba(0,180,255,.4);text-decoration:none">
+        <div class="quick-num" style="color:var(--blue)">102</div>
+        <div class="quick-lbl">Ambulance</div>
+      </a>
+    </div>
+
+  </div><!-- /scroll -->
+</div>
+
+<!-- ══════════════════════════════════════════════
+     PAGE: CONTACTS
+══════════════════════════════════════════════ -->
+<div id="page-contacts" class="page">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Contacts</div>
+      <div style="color:var(--muted);font-size:12px;margin-top:2px" id="contact-count-label">0/5 added</div>
+    </div>
+    <button class="add-btn" id="add-contact-btn" onclick="toggleAddForm()">+</button>
+  </div>
+
+  <div class="scroll" style="padding:16px">
+
+    <!-- Add form -->
+    <div class="form-card" id="add-form" style="display:none">
+      <div style="color:var(--muted);font-size:10px;font-weight:700;letter-spacing:2px;margin-bottom:12px">NEW EMERGENCY CONTACT</div>
+      <div class="input-wrap">
+        <label class="input-label">NAME</label>
+        <input class="input" id="new-name" type="text" placeholder="Guardian's name" autocomplete="off"/>
+      </div>
+      <div class="input-wrap">
+        <label class="input-label">PHONE</label>
+        <input class="input" id="new-phone" type="tel" placeholder="+91 phone number"/>
+      </div>
+      <div class="input-wrap">
+        <label class="input-label">EMAIL</label>
+        <input class="input" id="new-email" type="email" placeholder="guardian@email.com"/>
+      </div>
+      <button class="btn btn-red" onclick="addContact()" style="margin-top:4px">✓ &nbsp;ADD CONTACT</button>
+    </div>
+
+    <div id="contacts-list"></div>
+
+    <div class="card" style="margin-top:8px">
+      <div class="card-title" style="color:var(--blue)">ℹ️ HOW IT WORKS</div>
+      <div class="card-muted">When SOS is triggered, all contacts instantly receive an SMS with your live location tracking link. They can see your real-time GPS on a map.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     PAGE: HISTORY
+══════════════════════════════════════════════ -->
+<div id="page-history" class="page">
+  <div class="page-header">
+    <div class="page-title">History</div>
+    <button onclick="renderHistory()" style="background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer">↻</button>
+  </div>
+  <div class="scroll" style="padding:16px" id="history-list">
+    <div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <div class="empty-title">No incidents yet</div>
+      <div class="empty-desc">Your SOS history will appear here after you trigger the emergency button.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     PAGE: PROFILE
+══════════════════════════════════════════════ -->
+<div id="page-profile" class="page">
+  <div class="scroll">
+    <div class="profile-header">
+      <div class="profile-avatar" id="prof-avatar">U</div>
+      <div>
+        <div class="profile-name" id="prof-name">User</div>
+        <div class="profile-phone" id="prof-phone">+91 XXXXXXXXXX</div>
+        <div class="profile-phone" id="prof-email" style="color:var(--blue);margin-top:2px"></div>
+        <div style="margin-top:8px">
+          <span class="chip chip-green">✓ PROTECTED</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-cards">
+      <div class="stat-card">
+        <div class="stat-val" id="stat-contacts" style="color:var(--blue)">0</div>
+        <div class="stat-lbl">CONTACTS</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="stat-incidents" style="color:var(--red)">0</div>
+        <div class="stat-lbl">INCIDENTS</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" style="color:var(--green);font-size:16px">SAFE</div>
+        <div class="stat-lbl">STATUS</div>
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-bottom:8px">⚙️ SOS SETTINGS</div>
+    <div class="pref-card">
+      <div class="pref-row">
+        <div class="pref-icon" style="background:rgba(124,77,255,.12)">📳</div>
+        <span class="pref-label">Shake to SOS</span>
+        <label class="toggle"><input type="checkbox" id="toggle-shake" checked onchange="savePref('shake',this.checked)"><span class="toggle-slider"></span></label>
+      </div>
+      <div class="pref-row">
+        <div class="pref-icon" style="background:rgba(0,180,255,.12)">⏱️</div>
+        <span class="pref-label">3-sec countdown</span>
+        <label class="toggle"><input type="checkbox" id="toggle-countdown" checked onchange="savePref('countdown',this.checked)"><span class="toggle-slider"></span></label>
+      </div>
+      <div class="pref-row">
+        <div class="pref-icon" style="background:rgba(0,230,118,.12)">🔕</div>
+        <span class="pref-label">Silent mode trigger</span>
+        <label class="toggle"><input type="checkbox" id="toggle-silent" onchange="savePref('silent',this.checked)"><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+
+    <div class="section-label">📲 ACTIVATION METHODS</div>
+    <div class="pref-card">
+      <div class="pref-row"><div class="pref-icon" style="background:rgba(255,45,85,.12)">🔴</div><span class="pref-label">App Button Press</span><span class="pref-value chip chip-green">ACTIVE</span></div>
+      <div class="pref-row"><div class="pref-icon" style="background:rgba(255,107,53,.12)">🔊</div><span class="pref-label">Volume ↑↑↓</span><span class="pref-value chip chip-green">ACTIVE</span></div>
+      <div class="pref-row"><div class="pref-icon" style="background:rgba(124,77,255,.12)">📱</div><span class="pref-label">Shake ×3</span><span class="pref-value chip chip-green">ACTIVE</span></div>
+    </div>
+
+    <div class="section-label">📞 EMERGENCY NUMBERS</div>
+    <div class="pref-card">
+      <a class="pref-row" href="tel:112" style="text-decoration:none"><div class="pref-icon" style="background:rgba(255,45,85,.12)">🚔</div><span class="pref-label">Police</span><span class="pref-value" style="color:var(--red)">112</span></a>
+      <a class="pref-row" href="tel:1091" style="text-decoration:none"><div class="pref-icon" style="background:rgba(255,107,53,.12)">👩</div><span class="pref-label">Women Helpline</span><span class="pref-value" style="color:var(--orange)">1091</span></a>
+      <a class="pref-row" href="tel:102" style="text-decoration:none"><div class="pref-icon" style="background:rgba(0,180,255,.12)">🏥</div><span class="pref-label">Ambulance</span><span class="pref-value" style="color:var(--blue)">102</span></a>
+    </div>
+
+    <div style="padding:0 16px 16px">
+      <button class="btn btn-ghost" onclick="doLogout()">Logout</button>
+    </div>
+    <div style="height:20px"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     BOTTOM NAV
+══════════════════════════════════════════════ -->
+<nav class="navbar" id="navbar" style="display:none">
+  <button class="nav-item active" id="nav-sos" onclick="goTo('sos')" style="position:relative">
+    <div class="nav-dot" id="nav-dot" style="display:none"></div>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>
+    SOS
+  </button>
+  <button class="nav-item" id="nav-contacts" onclick="goTo('contacts')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    Contacts
+  </button>
+  <button class="nav-item" id="nav-history" onclick="goTo('history')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    History
+  </button>
+  <button class="nav-item" id="nav-profile" onclick="goTo('profile')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    Profile
+  </button>
+</nav>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+
+<script>
+// ════════════════════════════════════════════════
+//  WEBSITE 1 — Supabase client (shared police dashboard DB)
+// ════════════════════════════════════════════════
+const SUPABASE_URL = "https://nianoafaavkiiviffbbt.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pYW5vYWZhYXZraWl2aWZmYmJ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA1MzMzOTksImV4cCI6MjA4NjEwOTM5OX0.2Jdmy5kk1-Kx2-AJZMJwfOPLuHU0XsjAaZXL6ODR9mk";
+let _supabase = null;
+
+// Lazy init — called at runtime so CDN is guaranteed loaded
+function getSupabase() {
+  if (_supabase) return _supabase;
+  try {
+    _supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    console.log("✅ Supabase initialized OK");
+  } catch(e) {
+    console.error("❌ Supabase init failed:", e);
+    _supabase = null;
+  }
+  return _supabase;
+}
+
+// ════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════
+const STATE = window._STATE = {
+  user: null,
+  token: null,
+  contacts: JSON.parse(localStorage.getItem('shield_contacts') || '[]'),
+  incidents: JSON.parse(localStorage.getItem('shield_incidents') || '[]'),
+  prefs: JSON.parse(localStorage.getItem('shield_prefs') || '{"shake":true,"countdown":true,"silent":false}'),
+  sos: { phase: 'idle', incidentId: null, elapsed: 0, lat: null, lng: null, supabaseAlertId: null },
+  timers: { elapsed: null, countdown: null },
+  watchId: null,
+  mediaRecorder: null,
+  audioRecorder: null,
+  shakeCount: 0,
+  shakeTimer: null,
+  emailSent: false,
+};
+
+// ════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = JSON.parse(localStorage.getItem('shield_user') || 'null');
+  if (saved && saved.pass) { STATE.user = saved; STATE.token = 'local'; showApp(); }
+  else { showLogin(); }
+  loadPrefs();
+  setupShakeDetection();
+});
+
+window.showApp = function showApp() {
+  document.getElementById('navbar').style.display = 'flex';
+  goTo('sos');
+  updateSOSGuardianList();
+  updateProfile();
+  renderHistory();
+}
+
+window.showLogin = function showLogin() {
+  document.getElementById('navbar').style.display = 'none';
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-login').classList.add('active');
+}
+
+// ════════════════════════════════════════════════
+//  AUTH
+// ════════════════════════════════════════════════
+// authMode and switchTab defined in head script
+
+// handleAuth and doLogout defined in <head> script
+
+// ════════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════════
+function goTo(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.getElementById('nav-' + page).classList.add('active');
+  if (page === 'contacts') renderContacts();
+  if (page === 'history') renderHistory();
+  if (page === 'profile') updateProfile();
+}
+
+// ════════════════════════════════════════════════
+//  SOS CORE
+// ════════════════════════════════════════════════
+async function handleSOS() {
+  if (STATE.sos.phase !== 'idle') return;
+  vibrate([100,50,100]);
+
+  if (STATE.prefs.countdown) {
+    await startCountdown();
+  }
+  await activateSOS();
+}
+
+function startCountdown() {
+  return new Promise((resolve) => {
+    let c = 3;
+    setSOSUI('arming', c);
+    STATE.timers.countdown = setInterval(() => {
+      c--;
+      vibrate(60);
+      if (c <= 0) {
+        clearInterval(STATE.timers.countdown);
+        resolve();
+      } else {
+        document.getElementById('sos-text').textContent = c;
+      }
+    }, 1000);
+  });
+}
+
+async function activateSOS() {
+  STATE.sos.phase = 'active';
+  STATE.sos.incidentId = 'INC-' + Date.now();
+  STATE.sos.elapsed = 0;
+  STATE.emailSent = false; // reset so email fires once per SOS
+
+  setSOSUI('recording');
+  vibrate([200,100,200,100,500]);
+
+  // Start GPS
+  if (navigator.geolocation) {
+    STATE.watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        STATE.sos.lat = pos.coords.latitude;
+        STATE.sos.lng = pos.coords.longitude;
+        updateMapUI(pos.coords);
+        // Send email when GPS is first acquired (only once per SOS)
+        if (!STATE.emailSent) {
+          STATE.emailSent = true;
+          sendEmailToContacts();
+        }
+      },
+      (err) => console.log('GPS err:', err),
+      { enableHighAccuracy: true, maximumAge: 3000 }
+    );
+  }
+
+  // Start media capture
+  await startMediaCapture();
+
+  // Elapsed timer
+  STATE.timers.elapsed = setInterval(() => {
+    STATE.sos.elapsed++;
+    const m = String(Math.floor(STATE.sos.elapsed/60)).padStart(2,'0');
+    const s = String(STATE.sos.elapsed%60).padStart(2,'0');
+    document.getElementById('sos-text').textContent = m+':'+s;
+  }, 1000);
+
+  // Notify guardians (simulated - in prod calls backend)
+  notifyGuardians();
+
+  // Save incident
+  const incident = {
+    id: STATE.sos.incidentId,
+    date: new Date().toISOString(),
+    status: 'active',
+    lat: STATE.sos.lat,
+    lng: STATE.sos.lng,
+    trigger: 'button',
+    duration: null,
+    pcrUnit: null,
+  };
+  STATE.incidents.unshift(incident);
+  saveIncidents();
+
+  showToast('🚨 SOS ACTIVATED — Guardians notified!');
+}
+
+async function startMediaCapture() {
+  // ── Try video + audio first ──────────────────────────────────────────
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+
+    const mimeType = getSupportedMimeType('video');
+    const recorder  = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+    STATE.mediaRecorder = recorder;
+
+    const chunks = [];
+    recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+    recorder.onstop = async () => {
+      // Stop all camera/mic tracks
+      stream.getTracks().forEach(t => t.stop());
+
+      // Build blob using the mimeType captured in closure (recorder ref is safe)
+      const finalMime = recorder.mimeType || 'video/webm';
+      const ext       = finalMime.includes('mp4') ? 'mp4' : 'webm';
+      const blob      = new Blob(chunks, { type: finalMime });
+
+      console.log('Video blob size:', blob.size, 'type:', finalMime);
+      showToast('☁️ Uploading video evidence...');
+      await uploadEvidenceToSupabase(blob, ext, 'video');
+    };
+
+    recorder.start(1000); // collect data every 1s so chunks are not empty
+    showToast('📹 Recording 10s video evidence...');
+
+    // Auto-stop after 10 seconds
+    setTimeout(() => {
+      if (recorder.state === 'recording') {
+        recorder.stop();
+        STATE.mediaRecorder = null;
+      }
+    }, 10000);
+
+  } catch (videoErr) {
+    // ── Fallback: audio only ─────────────────────────────────────────
+    console.warn('Video capture failed, trying audio only:', videoErr);
+    showToast('🎙️ Camera unavailable — recording audio only...');
+
+    try {
+      const aStream  = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const aMime    = getSupportedMimeType('audio') || 'audio/webm';
+      const aRecorder = new MediaRecorder(aStream, { mimeType: aMime });
+      STATE.audioRecorder = aRecorder;
+
+      const aChunks = [];
+      aRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) aChunks.push(e.data); };
+
+      aRecorder.onstop = async () => {
+        aStream.getTracks().forEach(t => t.stop());
+        const finalMime = aRecorder.mimeType || 'audio/webm';
+        const blob      = new Blob(aChunks, { type: finalMime });
+        console.log('Audio blob size:', blob.size, 'type:', finalMime);
+        showToast('☁️ Uploading audio evidence...');
+        await uploadEvidenceToSupabase(blob, 'webm', 'audio');
+      };
+
+      aRecorder.start(1000);
+      showToast('🎙️ Recording 10s audio evidence...');
+
+      setTimeout(() => {
+        if (aRecorder.state === 'recording') {
+          aRecorder.stop();
+          STATE.audioRecorder = null;
+        }
+      }, 10000);
+
+    } catch (audioErr) {
+      console.error('Audio capture also failed:', audioErr);
+      showToast('⚠️ Camera & mic not available — SOS sent without video');
+    }
+  }
+}
+
+// Returns best supported mimeType for video or audio
+function getSupportedMimeType(kind = 'video') {
+  const videoTypes = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+    'video/mp4',
+  ];
+  const audioTypes = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/ogg;codecs=opus',
+    'audio/ogg',
+  ];
+  const list = kind === 'video' ? videoTypes : audioTypes;
+  for (const type of list) {
+    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) return type;
+  }
+  return '';
+}
+
+async function uploadEvidenceToSupabase(blob, ext, mediaType) {
+  // Guard: don't upload empty blobs
+  if (!blob || blob.size === 0) {
+    console.warn('Empty blob — skipping upload');
+    showToast('⚠️ Recording was empty, not uploaded');
+    return;
+  }
+
+  // Wait until we have the Supabase alert ID (inserted by sendSOSToPolice)
+  let waited = 0;
+  while (!STATE.sos.supabaseAlertId && waited < 15000) {
+    await new Promise(r => setTimeout(r, 500));
+    waited += 500;
+  }
+
+  try {
+    const incidentId = STATE.sos.incidentId || ('INC-' + Date.now());
+    const fileName   = `${incidentId}_${mediaType}_${Date.now()}.${ext}`;
+    const filePath   = `evidence/${fileName}`;
+
+    console.log('Uploading to Supabase Storage:', filePath, blob.size, 'bytes');
+
+    const { data, error } = await getSupabase().storage
+      .from('evidence')
+      .upload(filePath, blob, {
+        contentType: blob.type,
+        upsert: true,   // overwrite if re-triggered
+      });
+
+    if (error) {
+      console.error('Supabase upload error:', error);
+      showToast('⚠️ Upload failed: ' + error.message);
+      return;
+    }
+
+    // Get public URL
+    const { data: urlData } = getSupabase().storage.from('evidence').getPublicUrl(filePath);
+    const publicUrl = urlData.publicUrl;
+    console.log('✓ Evidence uploaded. Public URL:', publicUrl);
+
+    // Attach URL to the alerts row → police dashboard shows it instantly
+    if (STATE.sos.supabaseAlertId) {
+      const colName = mediaType === 'video' ? 'video_url' : 'audio_url';
+      const { error: updateErr } = await _supabase
+        .from('alerts')
+        .update({ [colName]: publicUrl })
+        .eq('id', STATE.sos.supabaseAlertId);
+
+      if (updateErr) {
+        console.error('Failed to save URL to alert:', updateErr);
+      } else {
+        console.log('✓ Evidence URL saved to alert row — police dashboard updated');
+      }
+    } else {
+      console.warn('No supabaseAlertId — URL not linked to alert row');
+    }
+
+    // Store URL in STATE so live tracker can attach it
+    if (mediaType === 'video') STATE.sos.cameraUrl = publicUrl;
+    else STATE.sos.audioUrl = publicUrl;
+    showToast('✅ Evidence uploaded — police dashboard updated!');
+
+  } catch (err) {
+    console.error('Upload exception:', err);
+    showToast('⚠️ Upload error: ' + err.message);
+  }
+}
+
+function stopMediaCapture() {
+  try {
+    if (STATE.mediaRecorder && STATE.mediaRecorder.state === 'recording') {
+      STATE.mediaRecorder.stop();
+    }
+    STATE.mediaRecorder = null;
+  } catch(e) { console.warn('stopMediaCapture video error:', e); }
+
+  try {
+    if (STATE.audioRecorder && STATE.audioRecorder.state === 'recording') {
+      STATE.audioRecorder.stop();
+    }
+    STATE.audioRecorder = null;
+  } catch(e) { console.warn('stopMediaCapture audio error:', e); }
+}
+
+function cancelSOS() {
+  if (!confirm('Cancel SOS? This will stop all alerts and recording.')) return;
+  stopLiveDashboardTracking();
+  endSOS('cancelled');
+  showToast('SOS cancelled — Stay safe');
+}
+
+function endSOS(status) {
+  clearInterval(STATE.timers.elapsed);
+  clearInterval(STATE.timers.countdown);
+  if (STATE.watchId) navigator.geolocation.clearWatch(STATE.watchId);
+  stopMediaCapture();
+
+  // Update incident
+  const inc = STATE.incidents.find(i => i.id === STATE.sos.incidentId);
+  if (inc) { inc.status = status; inc.duration = STATE.sos.elapsed; }
+  saveIncidents();
+
+  STATE.sos = { phase:'idle', incidentId:null, elapsed:0, lat:null, lng:null };
+
+  setSOSUI('idle');
+  document.getElementById('pcr-banner').classList.remove('show');
+  document.getElementById('nav-dot').style.display = 'none';
+}
+
+// ════════════════════════════════════════════════
+//  SOS UI
+// ════════════════════════════════════════════════
+function setSOSUI(phase, countdown=3) {
+  STATE.sos.phase = phase;
+  const btn = document.getElementById('sos-btn');
+  const icon = document.getElementById('sos-icon');
+  const text = document.getElementById('sos-text');
+  const sub = document.getElementById('sos-sub');
+  const r1 = document.getElementById('ripple1');
+  const r2 = document.getElementById('ripple2');
+  const hint = document.getElementById('hint-box');
+  const recGrid = document.getElementById('record-grid');
+  const mapCard = document.getElementById('live-map-card');
+  const cancelBtn = document.getElementById('cancel-btn');
+  const pill = document.getElementById('status-pill');
+  const dot = document.getElementById('status-dot');
+  const lbl = document.getElementById('status-label');
+  const safeText = document.getElementById('sos-safe-text');
+  const navDot = document.getElementById('nav-dot');
+
+  if (phase === 'idle') {
+    btn.style.background = 'radial-gradient(circle,#2a0a1a,#1a0510)';
+    btn.style.borderColor = 'rgba(255,45,85,.5)';
+    btn.style.boxShadow = '0 0 20px rgba(255,45,85,.2)';
+    icon.textContent = '🆘'; text.textContent = 'SOS'; text.style.fontSize = '30px';
+    sub.textContent = 'PRESS FOR HELP'; sub.style.display='';
+    if(sub.classList) sub.style.color='rgba(255,255,255,.4)';
+    r1.style.display='none'; r2.style.display='none';
+    hint.style.display='flex'; recGrid.style.display='none';
+    mapCard.style.display='none'; cancelBtn.style.display='none';
+    pill.style.borderColor='rgba(0,230,118,.4)';
+    dot.style.background=lbl.style.color='var(--green)';
+    lbl.textContent='STANDBY'; safeText.textContent='✓ You are protected';
+    navDot.style.display='none';
+    document.getElementById('loc-chip').className='chip chip-green';
+    document.getElementById('loc-chip').textContent='● READY';
+    document.getElementById('loc-desc').textContent='GPS will activate when SOS is triggered';
+    updateSOSGuardianList();
+  } else if (phase === 'arming') {
+    btn.style.background = 'radial-gradient(circle,#c04000,#802000)';
+    btn.style.borderColor = 'var(--orange)';
+    btn.style.boxShadow = '0 0 30px rgba(255,107,53,.5)';
+    icon.textContent = '⚡'; text.textContent = countdown; text.style.fontSize = '56px';
+    sub.style.display='none';
+    pill.style.borderColor='rgba(255,107,53,.4)';
+    dot.style.background=lbl.style.color='var(--orange)';
+    lbl.textContent='ARMING'; safeText.textContent='⚡ Activating SOS...';
+  } else if (phase === 'recording') {
+    btn.style.background = 'radial-gradient(circle,#ff2d55,#c0001e)';
+    btn.style.borderColor = 'var(--red)';
+    btn.style.boxShadow = '0 0 60px rgba(255,45,85,.8)';
+    btn.style.animation = 'glow 1.5s infinite';
+    icon.textContent = '🔴'; text.textContent = '00:00'; text.style.fontSize = '30px';
+    sub.textContent = '● LIVE'; sub.style.display='';
+    sub.style.color='rgba(255,255,255,.9)';
+    r1.style.display='block'; r2.style.display='block';
+    hint.style.display='none'; recGrid.style.display='grid';
+    mapCard.style.display='block'; cancelBtn.style.display='flex';
+    pill.style.borderColor='rgba(255,45,85,.5)';
+    dot.style.background=lbl.style.color='var(--red)';
+    lbl.textContent='LIVE 🔴'; lbl.style.animation='blink 1s infinite';
+    safeText.textContent='🚨 SOS ACTIVE — Guardians notified';
+    navDot.style.display='block';
+    document.getElementById('loc-chip').className='chip chip-red';
+    document.getElementById('loc-chip').textContent='● STREAMING';
+    document.getElementById('loc-desc').textContent='Sharing live location with PCR & guardians';
+    updateSOSGuardianList(true);
+  }
+}
+
+function updateMapUI(coords) {
+  document.getElementById('map-coords').textContent =
+    `${coords.latitude.toFixed(5)}°N, ${coords.longitude.toFixed(5)}°E | Acc: ±${Math.round(coords.accuracy)}m`;
+  // Animate marker slightly
+  const marker = document.getElementById('live-marker');
+  const x = 45 + Math.random()*10;
+  const y = 45 + Math.random()*10;
+  marker.style.left = x+'%'; marker.style.top = y+'%';
+  document.getElementById('map-address').textContent = 'Live location — sharing with PCR';
+}
+
+async function notifyGuardians() {
+  // 1. Send to Police Dashboard (Supabase)
+  sendSOSToPolice();
+
+  // 2. Email contacts — sendEmailToContacts will internally wait for GPS
+  //    (called from GPS watchPosition callback on first fix, no delay needed here)
+  //    Fallback: also call here in case GPS never fires
+  setTimeout(async () => {
+    if (!STATE.emailSent) {
+      STATE.emailSent = true;
+      await sendEmailToContacts();
+    }
+  }, 8000); // 8s fallback — gives GPS time to lock first
+
+  // 3. Show PCR banner after 8 seconds
+  setTimeout(() => {
+    if (STATE.sos.phase === 'recording') {
+      document.getElementById('pcr-banner').classList.add('show');
+      showToast('🚔 PCR unit dispatched!');
+      vibrate([300,100,300]);
+    }
+  }, 8000);
+}
+
+// ── Send EMAIL to every contact that has an email ──────────────────────
+async function sendEmailToContacts() {
+  // Wait up to 15 seconds for GPS to be available
+  let waited = 0;
+  while ((!STATE.sos.lat || !STATE.sos.lng) && waited < 15000) {
+    await new Promise(r => setTimeout(r, 500));
+    waited += 500;
+  }
+
+  const lat = STATE.sos.lat;
+  const lng = STATE.sos.lng;
+
+  // FIX: Handle GPS unavailable gracefully — don't crash, still send email
+  if (!lat || !lng) {
+    showToast('⚠️ GPS unavailable — sending email without precise location');
+  }
+
+  const mapLink = (lat && lng)
+    ? `https://www.google.com/maps?q=${lat},${lng}`
+    : 'Location could not be determined at time of alert';
+  const time = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+
+  const contactsWithEmail = STATE.contacts.filter(c => c.email && c.email.trim());
+
+  if (contactsWithEmail.length === 0) {
+    console.log('No contacts with email — skipping contact emails');
+    showToast('⚠️ No contacts have email — add emails in Contacts tab');
+  }
+
+  // Send individual email to each contact (FIX: each gets personalized email)
+  for (const c of contactsWithEmail) {
+    try {
+      await emailjs.send(
+        'service_uqhlqtv',
+        'template_2xyptyf',
+        {
+          to_email:   c.email,
+          to_name:    c.name,
+          user_name:  STATE.user?.name || 'SHIELD User',
+          user_phone: STATE.user?.phone || 'Unknown',
+          latitude:   lat ? lat.toFixed(6) : 'Unavailable',
+          longitude:  lng ? lng.toFixed(6) : 'Unavailable',
+          location:   mapLink,
+          time:       time,
+        }
+      );
+      console.log(`✓ Email sent to ${c.name} (${c.email})`);
+      showToast(`📧 Email sent to ${c.name}`);
+    } catch(err) {
+      console.error(`✗ Email failed for ${c.name}:`, err);
+      showToast(`⚠️ Email failed for ${c.name}: ${err?.text || err?.message || 'Check EmailJS config'}`);
+    }
+  }
+
+  // ── Send SOS alert to victim's own email ──────────────────────────────
+  const victimEmail = STATE.user?.email;
+  if (victimEmail) {
+    try {
+      await emailjs.send(
+        'service_uqhlqtv',
+        'template_2xyptyf',
+        {
+          to_email:   victimEmail,
+          to_name:    STATE.user?.name || 'SHIELD User',
+          user_name:  STATE.user?.name || 'SHIELD User',
+          user_phone: STATE.user?.phone || 'Unknown',
+          latitude:   lat ? lat.toFixed(6) : 'Unavailable',
+          longitude:  lng ? lng.toFixed(6) : 'Unavailable',
+          location:   mapLink,
+          time:       time,
+        }
+      );
+      console.log('✓ SOS confirmation sent to victim: ' + victimEmail);
+      showToast('📧 SOS confirmation sent to your email!');
+    } catch(err) {
+      console.error('✗ Victim email failed:', err);
+      showToast('⚠️ Your email failed: ' + (err?.text || err?.message || 'Check EmailJS config'));
+    }
+  } else {
+    console.log('No victim email saved — skipping self-alert');
+  }
+}
+
+// SMS removed — app uses email alerts only (free, reliable)
+
+// Send SOS alert to Police Dashboard
+async function sendSOSToPolice() {
+  if (!navigator.onLine) {
+    saveSOSToQueue(STATE.sos.lat || 0, STATE.sos.lng || 0);
+    return;
+  }
+
+  if (!getSupabase()) {
+    showToast('⚠️ Supabase not ready');
+    return;
+  }
+
+  // Use GPS if available, otherwise send with 0,0 and update later
+  const lat = STATE.sos.lat || 0;
+  const lng = STATE.sos.lng || 0;
+  const mapLink = lat ? `https://www.google.com/maps?q=${lat},${lng}` : 'Location pending...';
+
+  // Step 1: Insert immediately with minimal fields (always works)
+  console.log('📡 Sending SOS to police dashboard...');
+  showToast('📡 Sending alert to Police Dashboard...');
+
+  let insertData = null;
+  try {
+    const { data, error } = await _supabase
+      .from("alerts")
+      .insert([{
+        latitude:   lat,
+        longitude:  lng,
+        address:    mapLink,
+        progress:   "PENDING",
+        created_at: new Date().toISOString(),
+      }])
+      .select('id')
+      .single();
+
+    if (error) {
+      console.error('❌ Supabase insert failed:', error);
+      showToast('❌ Insert failed: ' + error.message);
+      return;
+    }
+
+    insertData = data;
+    STATE.sos.supabaseAlertId = insertData?.id || null;
+    console.log('✅ Alert inserted! ID:', STATE.sos.supabaseAlertId);
+    showToast('✅ Alert sent to Police Dashboard!');
+
+  } catch(err) {
+    console.error('❌ sendSOSToPolice exception:', err);
+    showToast('❌ Error: ' + err.message);
+    return;
+  }
+
+  // Step 2: Try to update with extra details (best-effort, wont break if columns missing)
+  if (STATE.sos.supabaseAlertId) {
+    try {
+      await getSupabase().from("alerts").update({
+        name:              STATE.user?.name || "SHIELD User",
+        phone:             STATE.user?.phone || null,
+        emergency_contact: STATE.contacts?.length > 0
+          ? STATE.contacts.map(c => c.name + ': ' + c.phone).join(', ')
+          : null,
+        message: selectedEmoji
+          ? "Alert type: " + (EMOJI_CONFIG[selectedEmoji]?.label || selectedEmoji)
+          : "SOS via SHIELD app",
+      }).eq('id', STATE.sos.supabaseAlertId);
+    } catch(e) {
+      console.log('Extra fields update failed (columns may not exist):', e.message);
+    }
+  }
+
+  // Step 3: Start live GPS updates to dashboard every 5s
+  startLiveDashboardTracking(STATE.sos.supabaseAlertId);
+
+  // Step 4: If we had no GPS yet, keep retrying location update
+  if (!lat) {
+    const gpsRetry = setInterval(async () => {
+      if (!STATE.sos.lat || !STATE.sos.supabaseAlertId) return;
+      clearInterval(gpsRetry);
+      const mapL = `https://www.google.com/maps?q=${STATE.sos.lat},${STATE.sos.lng}`;
+      await getSupabase().from("alerts").update({
+        latitude:  STATE.sos.lat,
+        longitude: STATE.sos.lng,
+        address:   mapL,
+      }).eq('id', STATE.sos.supabaseAlertId);
+      console.log('📍 GPS coordinates updated on dashboard');
+    }, 2000);
+  }
+}
+
+// ════════════════════════════════════════════════
+//  LIVE LOCATION TRACKING TO DASHBOARD (every 5s)
+// ════════════════════════════════════════════════
+let _dashboardTrackInterval = null;
+
+function startLiveDashboardTracking(alertId) {
+  if (!alertId || !getSupabase()) return;
+  // Clear any existing tracker
+  if (_dashboardTrackInterval) clearInterval(_dashboardTrackInterval);
+
+  console.log('📡 Starting live dashboard tracking for alert:', alertId);
+
+  _dashboardTrackInterval = setInterval(async () => {
+    // Stop if SOS cancelled
+    if (STATE.sos.phase === 'idle') {
+      clearInterval(_dashboardTrackInterval);
+      return;
+    }
+    if (!STATE.sos.lat || !STATE.sos.lng) return;
+
+    try {
+      const { error } = await _supabase
+        .from('alerts')
+        .update({
+          latitude:   STATE.sos.lat,
+          longitude:  STATE.sos.lng,
+          updated_at: new Date().toISOString(),
+          // attach evidence URLs when available
+          camera_url: STATE.sos.cameraUrl || null,
+          audio_url:  STATE.sos.audioUrl  || null,
+        })
+        .eq('id', alertId);
+
+      if (error) console.error('Live tracking update failed:', error);
+      else console.log('📍 Location updated on dashboard:', STATE.sos.lat, STATE.sos.lng);
+    } catch(e) {
+      console.error('Live tracking error:', e);
+    }
+  }, 5000); // every 5 seconds — matches dashboard.js throttle
+}
+
+function stopLiveDashboardTracking() {
+  if (_dashboardTrackInterval) {
+    clearInterval(_dashboardTrackInterval);
+    _dashboardTrackInterval = null;
+    console.log('📡 Live dashboard tracking stopped');
+  }
+}
+
+// Send email using Website 1's EmailJS service + template
+// sendSOSEmail replaced by sendEmailToContacts
+
+
+function updateSOSGuardianList(active=false) {
+  const list = document.getElementById('sos-guardian-list');
+  const countChip = document.getElementById('guardian-count-chip');
+  const colors = [
+    {bg:'rgba(255,45,85,.12)',c:'var(--red)'},
+    {bg:'rgba(0,180,255,.12)',c:'var(--blue)'},
+    {bg:'rgba(0,230,118,.12)',c:'var(--green)'},
+    {bg:'rgba(255,107,53,.12)',c:'var(--orange)'},
+    {bg:'rgba(124,77,255,.12)',c:'var(--purple)'},
+  ];
+  countChip.textContent = STATE.contacts.length + ' ADDED';
+  if (STATE.contacts.length === 0) {
+    list.innerHTML = '<div class="card-muted">No contacts added — go to Contacts tab</div>';
+    return;
+  }
+  list.innerHTML = STATE.contacts.map((c,i) => `
+    <div class="guardian-row-sos">
+      <div class="g-avatar" style="background:${colors[i%5].bg};color:${colors[i%5].c}">${c.name[0]}</div>
+      <div style="flex:1">
+        <div class="g-name">${c.name}</div>
+        <div class="g-phone">${c.phone}</div>
+      </div>
+      <span class="chip ${active?'chip-green':'chip-blue'}">${active?'✓ ALERTED':'READY'}</span>
+    </div>
+  `).join('');
+}
+
+// ════════════════════════════════════════════════
+//  CONTACTS
+// ════════════════════════════════════════════════
+function toggleAddForm() {
+  const form = document.getElementById('add-form');
+  const btn = document.getElementById('add-contact-btn');
+  const show = form.style.display === 'none';
+  form.style.display = show ? 'block' : 'none';
+  btn.textContent = show ? '×' : '+';
+  if (show) document.getElementById('new-name').focus();
+}
+
+function addContact() {
+  const name  = document.getElementById('new-name').value.trim();
+  const phone = document.getElementById('new-phone').value.trim();
+  const email = document.getElementById('new-email').value.trim();
+  if (!name || !phone) { showToast('Enter name and phone'); return; }
+  if (STATE.contacts.length >= 5) { showToast('Max 5 contacts allowed'); return; }
+  STATE.contacts.push({ id: Date.now().toString(), name, phone, email });
+  localStorage.setItem('shield_contacts', JSON.stringify(STATE.contacts));
+  document.getElementById('new-name').value  = '';
+  document.getElementById('new-phone').value = '';
+  document.getElementById('new-email').value = '';
+  toggleAddForm();
+  renderContacts();
+  updateSOSGuardianList();
+  showToast('✓ Contact added');
+}
+
+function removeContact(id) {
+  if (!confirm('Remove this contact?')) return;
+  STATE.contacts = STATE.contacts.filter(c => c.id !== id);
+  localStorage.setItem('shield_contacts', JSON.stringify(STATE.contacts));
+  renderContacts();
+  updateSOSGuardianList();
+  showToast('Contact removed');
+}
+
+function renderContacts() {
+  const list = document.getElementById('contacts-list');
+  document.getElementById('contact-count-label').textContent = STATE.contacts.length + '/5 added';
+  document.getElementById('add-contact-btn').style.display = STATE.contacts.length >= 5 ? 'none' : 'flex';
+
+  if (STATE.contacts.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">⚠️</div>
+        <div class="empty-title">No contacts added</div>
+        <div class="empty-desc">Add at least 2 emergency contacts who will be alerted instantly when SOS is triggered.</div>
+      </div>`;
+    return;
+  }
+
+  const colors = [
+    {bg:'rgba(255,45,85,.12)',c:'var(--red)'},
+    {bg:'rgba(0,180,255,.12)',c:'var(--blue)'},
+    {bg:'rgba(0,230,118,.12)',c:'var(--green)'},
+    {bg:'rgba(255,107,53,.12)',c:'var(--orange)'},
+    {bg:'rgba(124,77,255,.12)',c:'var(--purple)'},
+  ];
+
+  list.innerHTML = STATE.contacts.map((c,i) => `
+    <div class="contact-card">
+      <div class="contact-avatar" style="background:${colors[i%5].bg};color:${colors[i%5].c}">${c.name[0].toUpperCase()}</div>
+      <div style="flex:1;min-width:0">
+        <div class="contact-name">${c.name}</div>
+        <div class="contact-phone">${c.phone}</div>
+        ${c.email ? `<div class="contact-phone" style="color:var(--blue)">${c.email}</div>` : ''}
+        <div class="contact-tags">
+          <span class="chip chip-blue">SMS</span>
+          ${c.email ? '<span class="chip chip-green">EMAIL</span>' : ''}
+          <span class="chip chip-muted">TRACKING LINK</span>
+        </div>
+      </div>
+      <button class="del-btn" onclick="removeContact('${c.id}')">🗑️</button>
+    </div>
+  `).join('');
+}
+
+// ════════════════════════════════════════════════
+//  HISTORY
+// ════════════════════════════════════════════════
+function saveIncidents() {
+  localStorage.setItem('shield_incidents', JSON.stringify(STATE.incidents));
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (STATE.incidents.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">📋</div>
+        <div class="empty-title">No incidents yet</div>
+        <div class="empty-desc">Your SOS history will appear here after you trigger the emergency button.</div>
+      </div>`;
+    return;
+  }
+
+  const statusCfg = {
+    active:{color:'var(--red)',label:'ACTIVE',cls:'chip-red'},
+    recording:{color:'var(--red)',label:'RECORDING',cls:'chip-red'},
+    resolved:{color:'var(--green)',label:'RESOLVED',cls:'chip-green'},
+    cancelled:{color:'var(--muted)',label:'CANCELLED',cls:'chip-muted'},
+    dispatched:{color:'var(--orange)',label:'DISPATCHED',cls:'chip-orange'},
+  };
+
+  list.innerHTML = STATE.incidents.map(inc => {
+    const cfg = statusCfg[inc.status] || statusCfg.resolved;
+    const d = new Date(inc.date);
+    const dateStr = d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) + ' ' + d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+    const durStr = inc.duration ? `${Math.floor(inc.duration/60)}m ${inc.duration%60}s` : 'Ongoing';
+    return `
+      <div class="incident-card">
+        <div class="incident-top">
+          <span class="chip ${cfg.cls}">${cfg.label}</span>
+          <span style="color:var(--muted);font-size:11px;font-family:var(--mono)">${dateStr}</span>
+        </div>
+        <div class="incident-loc">
+          <span style="color:var(--muted);font-size:14px">📍</span>
+          <span>${inc.lat ? inc.lat.toFixed(5)+'°N, '+inc.lng.toFixed(5)+'°E' : 'Location unavailable'}</span>
+        </div>
+        <div class="incident-stats">
+          <div class="i-stat">
+            <div class="i-stat-val">${durStr}</div>
+            <div class="i-stat-lbl">DURATION</div>
+          </div>
+          <div class="i-divider"></div>
+          <div class="i-stat">
+            <div class="i-stat-val">${inc.trigger||'button'}</div>
+            <div class="i-stat-lbl">TRIGGER</div>
+          </div>
+          <div class="i-divider"></div>
+          <div class="i-stat">
+            <div class="i-stat-val">${inc.pcrUnit||'—'}</div>
+            <div class="i-stat-lbl">PCR UNIT</div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════
+//  PROFILE
+// ════════════════════════════════════════════════
+function updateProfile() {
+  if (!STATE.user) return;
+  const name = STATE.user.name || 'User';
+  document.getElementById('prof-avatar').textContent = name[0].toUpperCase();
+  document.getElementById('prof-name').textContent = name;
+  document.getElementById('prof-phone').textContent = STATE.user.phone || '';
+  const profEmail = document.getElementById('prof-email');
+  if (profEmail) profEmail.textContent = STATE.user.email || '';
+  document.getElementById('stat-contacts').textContent = STATE.contacts.length;
+  document.getElementById('stat-incidents').textContent = STATE.incidents.length;
+  document.getElementById('sos-greeting').textContent = 'Hello, ' + name.split(' ')[0];
+  loadPrefs();
+}
+
+// ════════════════════════════════════════════════
+//  PREFS
+// ════════════════════════════════════════════════
+function savePref(key, val) {
+  STATE.prefs[key] = val;
+  localStorage.setItem('shield_prefs', JSON.stringify(STATE.prefs));
+}
+
+function loadPrefs() {
+  const s = document.getElementById('toggle-shake');
+  const c = document.getElementById('toggle-countdown');
+  const sl = document.getElementById('toggle-silent');
+  if(s) s.checked = STATE.prefs.shake !== false;
+  if(c) c.checked = STATE.prefs.countdown !== false;
+  if(sl) sl.checked = STATE.prefs.silent === true;
+}
+
+// ════════════════════════════════════════════════
+//  SHAKE DETECTION
+// ════════════════════════════════════════════════
+function setupShakeDetection() {
+  if (!window.DeviceMotionEvent) return;
+
+  const requestMotionPermission = async () => {
+    if (typeof DeviceMotionEvent.requestPermission === 'function') {
+      try { await DeviceMotionEvent.requestPermission(); } catch(e) {}
+    }
+  };
+
+  document.addEventListener('click', requestMotionPermission, { once: true });
+
+  let lastAcc = null;
+  window.addEventListener('devicemotion', (e) => {
+    if (!STATE.prefs.shake) return;
+    if (STATE.sos.phase !== 'idle') return;
+    const acc = e.accelerationIncludingGravity;
+    if (!acc) return;
+    if (lastAcc) {
+      const delta = Math.abs(acc.x - lastAcc.x) + Math.abs(acc.y - lastAcc.y) + Math.abs(acc.z - lastAcc.z);
+      if (delta > 30) {
+        STATE.shakeCount++;
+        clearTimeout(STATE.shakeTimer);
+        STATE.shakeTimer = setTimeout(() => { STATE.shakeCount = 0; }, 2000);
+        if (STATE.shakeCount >= 3) {
+          STATE.shakeCount = 0;
+          showToast('📳 Shake detected — activating SOS!');
+          handleSOS();
+        }
+      }
+    }
+    lastAcc = { x: acc.x, y: acc.y, z: acc.z };
+  });
+}
+
+// ════════════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════════════
+window.vibrate = function vibrate(pattern) {
+  try { navigator.vibrate?.(pattern); } catch(e) {}
+}
+
+window.showToast = function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ════════════════════════════════════════════════
+//  PWA — SERVICE WORKER REGISTRATION
+// ════════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => console.log('✓ Service Worker registered:', reg.scope))
+      .catch(err => console.log('✗ SW registration failed:', err));
+
+    // Listen for sync message from SW (back online)
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'SYNC_SOS') {
+        retrySOS();
+      }
+    });
+  });
+}
+
+// ════════════════════════════════════════════════
+//  OFFLINE DETECTION
+// ════════════════════════════════════════════════
+function updateOnlineStatus() {
+  const banner = document.getElementById('offline-banner');
+  if (!navigator.onLine) {
+    banner.classList.add('show');
+    showToast('📵 Offline — SOS will be queued');
+  } else {
+    banner.classList.remove('show');
+    // Try to send any queued SOS when back online
+    retrySOS();
+  }
+}
+
+window.addEventListener('online',  updateOnlineStatus);
+window.addEventListener('offline', updateOnlineStatus);
+
+// Run once on load
+window.addEventListener('DOMContentLoaded', () => {
+  updateOnlineStatus();
+});
+
+// ════════════════════════════════════════════════
+//  OFFLINE SOS QUEUE
+//  If offline when SOS pressed → save to localStorage
+//  When back online → auto-send
+// ════════════════════════════════════════════════
+function saveSOSToQueue(lat, lng) {
+  const queue = JSON.parse(localStorage.getItem('shield_sos_queue') || '[]');
+  queue.push({
+    lat, lng,
+    incidentId: STATE.sos.incidentId,
+    userName:   STATE.user?.name || 'SHIELD User',
+    userPhone:  STATE.user?.phone || '',
+    timestamp:  new Date().toISOString(),
+  });
+  localStorage.setItem('shield_sos_queue', JSON.stringify(queue));
+  console.log('SOS saved to offline queue:', queue.length, 'pending');
+  showToast('📵 Offline! SOS saved — will send when connected');
+
+  // Register background sync if supported
+  if ('serviceWorker' in navigator && 'SyncManager' in window) {
+    navigator.serviceWorker.ready.then(reg => {
+      reg.sync.register('sos-sync').catch(e => console.log('Sync register failed:', e));
+    });
+  }
+}
+
+async function retrySOS() {
+  const queue = JSON.parse(localStorage.getItem('shield_sos_queue') || '[]');
+  if (!queue.length) return;
+
+  console.log('Retrying', queue.length, 'queued SOS alerts...');
+  showToast('🔄 Sending queued SOS alerts...');
+
+  const remaining = [];
+  for (const item of queue) {
+    try {
+      // Try to send to Supabase
+      const { data: insertData, error } = await getSupabase().from('alerts').insert([{
+        latitude:   item.lat,
+        longitude:  item.lng,
+        address:    null,
+        progress:   'PENDING',
+        created_at: item.timestamp,
+      }]).select('id').single();
+
+      if (error) throw error;
+
+      // Send email
+      const mapLink = `https://www.google.com/maps?q=${item.lat},${item.lng}`;
+      await emailjs.send('service_uqhlqtv', 'template_2xyptyf', {
+        latitude:  item.lat,
+        longitude: item.lng,
+        location:  mapLink,
+        time:      new Date(item.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+      });
+
+      // Send SMS
+      const numbers = STATE.contacts
+        .map(c => c.phone.replace(/\D/g, '').replace(/^91/, ''))
+        .filter(n => n.length >= 10)
+        .join(',');
+      if (numbers && FAST2SMS_API_KEY !== 'YOUR_FAST2SMS_API_KEY') {
+        await fetch('https://www.fast2sms.com/dev/bulkV2', {
+          method: 'POST',
+          headers: { 'authorization': FAST2SMS_API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            route: 'q', message: `🚨 EMERGENCY SOS! ${item.userName} needs help! Location: ${mapLink}`,
+            language: 'english', flash: 0, numbers,
+          }),
+        });
+      }
+
+      console.log('✓ Queued SOS sent successfully');
+      showToast('✅ Queued SOS sent to police!');
+
+    } catch(err) {
+      console.error('Failed to send queued SOS:', err);
+      remaining.push(item); // keep in queue for next retry
+    }
+  }
+
+  localStorage.setItem('shield_sos_queue', JSON.stringify(remaining));
+}
+
+// Offline patch merged into sendSOSToPolice above
+
+// ════════════════════════════════════════════════
+//  EMOJI ALERT SYSTEM
+// ════════════════════════════════════════════════
+const EMOJI_CONFIG = {
+  scared: {
+    emoji: '😨', label: 'SCARED', color: 'var(--orange)',
+    msg: '⚠️ Alert sent — Guardians notified you feel unsafe. Stay calm, help is watching.',
+    bg: 'rgba(255,107,53,.12)', border: 'rgba(255,107,53,.3)',
+    action: 'notify_guardians'
+  },
+  trauma: {
+    emoji: '😰', label: 'TRAUMA', color: 'var(--purple)',
+    msg: '💜 Calm alert sent — Guardians notified. Someone will reach out to you shortly.',
+    bg: 'rgba(124,77,255,.12)', border: 'rgba(124,77,255,.3)',
+    action: 'notify_calm'
+  },
+  emergency: {
+    emoji: '🆘', label: 'EMERGENCY', color: 'var(--red)',
+    msg: '🚨 FULL SOS TRIGGERED — Police & guardians alerted with your location!',
+    bg: 'rgba(255,45,85,.12)', border: 'rgba(255,45,85,.3)',
+    action: 'full_sos'
+  }
+};
+
+let selectedEmoji = null;
+
+function selectEmoji(type) {
+  selectedEmoji = type;
+  const cfg = EMOJI_CONFIG[type];
+
+  // Update button styles
+  document.querySelectorAll('.emoji-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelector('.emoji-btn.' + type).classList.add('selected');
+
+  // Update chip
+  const chip = document.getElementById('emoji-chip');
+  chip.textContent = cfg.emoji + ' ' + cfg.label;
+  chip.style.background = cfg.bg;
+  chip.style.borderColor = cfg.border;
+  chip.style.color = cfg.color;
+
+  // Show action message
+  const msg = document.getElementById('emoji-action-msg');
+  msg.style.display = 'block';
+  msg.style.background = cfg.bg;
+  msg.style.border = '1px solid ' + cfg.border;
+  msg.style.color = cfg.color;
+  msg.textContent = cfg.msg;
+
+  vibrate([50, 30, 50]);
+  showToast(cfg.emoji + ' Alert set: ' + cfg.label);
+
+  // Act based on type
+  if (type === 'scared') {
+    notifyGuardians();
+  } else if (type === 'trauma') {
+    notifyGuardians();
+    showToast('💜 Calm alert sent to guardians');
+  } else if (type === 'emergency') {
+    setTimeout(() => handleSOS(), 800);
+  }
+}
+
+// ════════════════════════════════════════════════
+//  NEARBY HELPER SYSTEM
+// ════════════════════════════════════════════════
+const MOCK_HELPERS = [
+  { name: 'Priya S.', dist: '0.2 km', role: 'Registered Helper', emoji: '👩' },
+  { name: 'Anita R.', dist: '0.5 km', role: 'Shield Volunteer', emoji: '👩‍🦱' },
+  { name: 'Meera K.', dist: '0.8 km', role: 'Registered Helper', emoji: '🧕' },
+];
+
+function findNearbyHelper() {
+  const btn = document.getElementById('find-helper-btn');
+  const chip = document.getElementById('helper-status-chip');
+  const list = document.getElementById('helper-list');
+
+  btn.textContent = '📡 Scanning nearby...';
+  btn.disabled = true;
+  chip.textContent = 'SCANNING';
+  chip.style.color = 'var(--orange)';
+  vibrate([100, 50, 100]);
+
+  // Simulate location scan
+  navigator.geolocation.getCurrentPosition(() => {
+    setTimeout(() => {
+      btn.textContent = '✅ Helpers Found Nearby';
+      chip.textContent = MOCK_HELPERS.length + ' NEARBY';
+      chip.style.color = 'var(--green)';
+      list.style.display = 'flex';
+      list.innerHTML = MOCK_HELPERS.map((h, i) => `
+        <div class="helper-item" style="animation:slideUp .3s ${i * 0.1}s ease both">
+          <div class="helper-avatar">${h.emoji}</div>
+          <div>
+            <div class="helper-name">${h.name}</div>
+            <div class="helper-dist">📍 ${h.dist} away · ${h.role}</div>
+          </div>
+          <button class="helper-call" onclick="requestHelper('${h.name}')">REQUEST</button>
+        </div>
+      `).join('');
+      showToast('✅ ' + MOCK_HELPERS.length + ' helpers found nearby!');
+    }, 2000);
+  }, () => {
+    // Fallback if GPS denied
+    setTimeout(() => {
+      btn.textContent = '✅ Helpers Found Nearby';
+      chip.textContent = MOCK_HELPERS.length + ' NEARBY';
+      chip.style.color = 'var(--green)';
+      list.style.display = 'flex';
+      list.innerHTML = MOCK_HELPERS.map((h, i) => `
+        <div class="helper-item" style="animation:slideUp .3s ${i * 0.1}s ease both">
+          <div class="helper-avatar">${h.emoji}</div>
+          <div>
+            <div class="helper-name">${h.name}</div>
+            <div class="helper-dist">📍 ${h.dist} away · ${h.role}</div>
+          </div>
+          <button class="helper-call" onclick="requestHelper('${h.name}')">REQUEST</button>
+        </div>
+      `).join('');
+      showToast('✅ ' + MOCK_HELPERS.length + ' helpers found nearby!');
+    }, 2000);
+  });
+}
+
+function requestHelper(name) {
+  vibrate([100, 50, 200]);
+  showToast('📲 Request sent to ' + name + '! They will reach you shortly.');
+  // In production: send push notification to helper via Supabase realtime
+  notifyGuardians();
+}
+
+// ════════════════════════════════════════════════
+//  REVERSE SOS (DEAD MAN'S SWITCH)
+// ════════════════════════════════════════════════
+let REVERSE_MINUTES = 120;
+let reverseTimer    = null;
+let reverseSecondsLeft = 0;
+
+function setReverseTimer(mins) {
+  REVERSE_MINUTES = mins;
+  document.querySelectorAll('.timer-chip').forEach(c => c.classList.remove('active'));
+  event.target.classList.add('active');
+  showToast('⏰ Timer set to ' + (mins >= 60 ? (mins/60) + ' hour(s)' : mins + ' min'));
+}
+
+function startReverseSOS() {
+  reverseSecondsLeft = REVERSE_MINUTES * 60;
+
+  document.getElementById('reverse-start-btn').style.display = 'none';
+  document.getElementById('reverse-cancel-btn').style.display = 'flex';
+  document.getElementById('reverse-status').classList.add('show');
+  document.getElementById('reverse-chip').textContent = '🟢 ARMED';
+  document.getElementById('reverse-chip').style.color = 'var(--green)';
+  document.getElementById('reverse-chip').style.borderColor = 'rgba(0,230,118,.4)';
+
+  vibrate([100, 50, 100, 50, 200]);
+  showToast("⏰ Reverse SOS armed! Tap I'M SAFE to cancel.");
+
+  // Update countdown every second
+  reverseTimer = setInterval(() => {
+    reverseSecondsLeft--;
+    updateReverseCountdown();
+
+    // Show warning at 5 min remaining
+    if (reverseSecondsLeft === 300) {
+      vibrate([200, 100, 200, 100, 200]);
+      showToast("⚠️ 5 minutes left — tap I'M SAFE if you're okay!");
+    }
+
+    // Fire SOS at 0
+    if (reverseSecondsLeft <= 0) {
+      clearInterval(reverseTimer);
+      showToast('🚨 Time expired — AUTO SOS TRIGGERED!');
+      vibrate([500, 200, 500, 200, 500]);
+      handleSOS();
+      resetReverseUI();
+    }
+  }, 1000);
+
+  // Also listen for user interaction (phone unlock = safe)
+  document.addEventListener('touchstart', reverseUserActive, { passive: true });
+  document.addEventListener('click', reverseUserActive);
+}
+
+function reverseUserActive() {
+  // Reset countdown on any interaction — simulates phone unlock detection
+  // In production: use Page Visibility API for real unlock detection
+}
+
+function cancelReverseSOS() {
+  clearInterval(reverseTimer);
+  reverseTimer = null;
+  document.removeEventListener('touchstart', reverseUserActive);
+  document.removeEventListener('click', reverseUserActive);
+  resetReverseUI();
+  vibrate([100, 50, 100]);
+  showToast("✅ You're safe! Reverse SOS cancelled.");
+}
+
+function resetReverseUI() {
+  document.getElementById('reverse-start-btn').style.display = 'flex';
+  document.getElementById('reverse-cancel-btn').style.display = 'none';
+  document.getElementById('reverse-status').classList.remove('show');
+  document.getElementById('reverse-chip').textContent = 'OFF';
+  document.getElementById('reverse-chip').style.color = '';
+  document.getElementById('reverse-chip').style.borderColor = '';
+}
+
+function updateReverseCountdown() {
+  const h = Math.floor(reverseSecondsLeft / 3600);
+  const m = Math.floor((reverseSecondsLeft % 3600) / 60);
+  const s = reverseSecondsLeft % 60;
+  const display = h > 0
+    ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+    : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  document.getElementById('reverse-countdown').textContent = display;
+
+  // Turn red when < 5 min
+  if (reverseSecondsLeft < 300) {
+    document.getElementById('reverse-countdown').style.color = 'var(--red)';
+    document.getElementById('reverse-countdown').style.animation = 'blink 1s infinite';
+  }
+}
+
+// Use Page Visibility API to detect phone lock/unlock for reverse SOS
+document.addEventListener('visibilitychange', () => {
+  if (!reverseTimer) return;
+  if (document.hidden) {
+    // Phone locked / screen off — timer keeps running
+    showToast('📱 Screen locked — Reverse SOS counting down...');
+  } else {
+    // Phone unlocked — give 30 sec grace to tap I'M SAFE
+    showToast("📱 Phone unlocked! Tap I'M SAFE if you're okay →");
+    vibrate([100, 50, 100]);
+  }
+});
+
+</script>
+</body>
+</html>

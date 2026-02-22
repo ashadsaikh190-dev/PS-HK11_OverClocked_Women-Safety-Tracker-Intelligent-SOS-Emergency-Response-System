@@ -1,0 +1,16 @@
+{
+  "name": "shield-women-safety",
+  "version": "1.0.0",
+  "description": "SHIELD - Women Safety Emergency Response System",
+  "main": "shield-app.html",
+  "scripts": {
+    "start": "echo 'SHIELD App Ready'",
+    "build": "echo 'Build complete'"
+  },
+  "keywords": ["safety", "emergency", "sos", "women", "gps"],
+  "author": "Shield Team",
+  "license": "MIT",
+  "engines": {
+    "node": "24.x"
+  }
+}
